@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartOps AI — n8n Workflow Design</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:'Segoe UI',system-ui,sans-serif;
+  background:#111827;
+  color:#e2e8f0;
+  min-height:100vh;
+}
+
+/* ── HEADER ── */
+.header{
+  background:linear-gradient(135deg,#0f2044,#1a1a3e);
+  border-bottom:1px solid rgba(99,102,241,.35);
+  padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:50;
+}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{
+  width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+}
+.logo-title{font-size:15px;font-weight:700;}
+.logo-sub{font-size:10px;color:#94a3b8;}
+.tabs{display:flex;gap:6px;}
+.tab{
+  padding:7px 16px;border-radius:8px;font-size:12px;font-weight:600;
+  cursor:pointer;border:1.5px solid transparent;transition:all .2s;
+}
+.tab.active{background:#6366f1;color:#fff;border-color:#6366f1;}
+.tab:not(.active){border-color:rgba(255,255,255,.12);color:#94a3b8;}
+.tab:not(.active):hover{border-color:#6366f1;color:#e2e8f0;}
+.chip{
+  padding:5px 12px;border-radius:20px;font-size:10px;font-weight:700;
+  background:rgba(99,102,241,.15);color:#a5b4fc;
+  border:1px solid rgba(99,102,241,.3);
+}
+
+/* ── CANVAS WRAP ── */
+.canvas{display:none;padding:20px 20px 32px;}
+.canvas.active{display:block;}
+
+/* ── LEGEND ── */
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;}
+.leg{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:20px;font-size:11px;color:#94a3b8;
+}
+.leg-dot{width:8px;height:8px;border-radius:2px;}
+
+/* ── SECTION LABEL ── */
+.section{
+  font-size:10px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:#6366f1;margin-bottom:14px;
+  display:flex;align-items:center;gap:10px;
+}
+.section::after{content:'';flex:1;height:1px;background:linear-gradient(to right,rgba(99,102,241,.4),transparent);}
+
+/* ── BOARD ── */
+.board{
+  background:#0d1b2e;
+  background-image:
+    linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:24px 24px;
+  border-radius:14px;
+  border:1px solid rgba(255,255,255,.06);
+  padding:28px 20px 32px;
+  overflow:auto;
+}
+
+/* ── FLOW LAYOUT ── */
+.flow{display:flex;flex-direction:column;gap:0;align-items:center;}
+.row{display:flex;align-items:center;gap:0;flex-wrap:nowrap;}
+
+/* ── WIRE ── */
+.wire-h{
+  display:flex;align-items:center;
+  width:44px;flex-shrink:0;position:relative;
+}
+.wire-h::before{
+  content:'';position:absolute;left:0;right:8px;top:50%;
+  height:2px;background:rgba(99,102,241,.5);
+}
+.arr-r{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  width:0;height:0;
+  border-top:5px solid transparent;
+  border-bottom:5px solid transparent;
+  border-left:7px solid rgba(99,102,241,.7);
+}
+
+.wire-v{
+  display:flex;flex-direction:column;align-items:center;
+  height:36px;flex-shrink:0;position:relative;width:100%;
+}
+.wire-v::before{
+  content:'';position:absolute;left:50%;width:2px;top:0;bottom:8px;
+  background:rgba(99,102,241,.5);
+}
+.arr-d{
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:0;height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:7px solid rgba(99,102,241,.7);
+}
+
+/* ── NODE ── */
+.node{
+  width:150px;flex-shrink:0;
+  border-radius:12px;border:1.5px solid rgba(255,255,255,.1);
+  background:#0f2038;
+  overflow:hidden;cursor:pointer;
+  transition:transform .15s,box-shadow .15s;
+  box-shadow:0 4px 16px rgba(0,0,0,.5);
+  position:relative;
+}
+.node:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,.7);}
+
+.node-head{
+  padding:10px 12px 8px;
+  display:flex;align-items:center;gap:9px;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.node-ico{
+  width:32px;height:32px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;flex-shrink:0;
+}
+.node-name{font-size:12px;font-weight:700;line-height:1.2;}
+.node-type{font-size:9px;color:#64748b;margin-top:2px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;}
+
+.node-body{padding:9px 12px;}
+.detail{font-size:10px;color:#64748b;line-height:1.7;}
+.detail b{color:#cbd5e1;font-weight:600;}
+
+.node-foot{
+  padding:5px 12px;background:rgba(0,0,0,.3);
+  font-size:9px;color:#475569;
+  display:flex;align-items:center;gap:5px;
+}
+.dot{width:5px;height:5px;border-radius:50%;background:#22c55e;box-shadow:0 0 5px rgba(34,197,94,.6);}
+
+/* colour themes */
+.n-indigo{border-color:rgba(99,102,241,.5);}
+.n-indigo .node-ico{background:rgba(99,102,241,.2);color:#a5b4fc;}
+.n-green{border-color:rgba(34,197,94,.5);border-style:dashed;}
+.n-green .node-ico{background:rgba(34,197,94,.2);color:#86efac;}
+.n-violet{border-color:rgba(139,92,246,.5);}
+.n-violet .node-ico{background:rgba(139,92,246,.2);color:#c4b5fd;}
+.n-amber{border-color:rgba(245,158,11,.5);}
+.n-amber .node-ico{background:rgba(245,158,11,.2);color:#fcd34d;}
+.n-rose{border-color:rgba(244,63,94,.5);}
+.n-rose .node-ico{background:rgba(244,63,94,.2);color:#fda4af;}
+.n-teal{border-color:rgba(20,184,166,.5);}
+.n-teal .node-ico{background:rgba(20,184,166,.2);color:#5eead4;}
+.n-orange{border-color:rgba(249,115,22,.5);}
+.n-orange .node-ico{background:rgba(249,115,22,.2);color:#fdba74;}
+.n-sky{border-color:rgba(14,165,233,.5);}
+.n-sky .node-ico{background:rgba(14,165,233,.2);color:#7dd3fc;}
+
+/* trigger badge */
+.trigger-badge{
+  position:absolute;top:-10px;left:50%;transform:translateX(-50%);
+  font-size:8px;font-weight:800;letter-spacing:.08em;
+  background:#22c55e;color:#000;padding:2px 8px;border-radius:4px;
+  white-space:nowrap;
+}
+
+/* ── BRANCH BLOCK ── */
+.branch{display:flex;flex-direction:column;gap:10px;flex-shrink:0;}
+.branch-item{display:flex;align-items:center;gap:0;}
+.branch-tag{
+  font-size:9px;font-weight:800;letter-spacing:.06em;
+  padding:2px 7px;border-radius:4px;margin-right:4px;
+  flex-shrink:0;
+}
+.tag-true{background:rgba(34,197,94,.15);color:#86efac;border:1px solid rgba(34,197,94,.3);}
+.tag-false{background:rgba(244,63,94,.15);color:#fda4af;border:1px solid rgba(244,63,94,.3);}
+
+/* ── IF DIVIDER ── */
+.if-stem{
+  width:2px;height:48px;
+  background:rgba(99,102,241,.4);
+  position:relative;margin:0 auto;
+}
+.if-fork{
+  display:flex;flex-direction:column;gap:0;
+  align-items:flex-start;flex-shrink:0;
+}
+
+/* ── INFO CARDS ── */
+.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:22px;}
+.info-card{
+  background:rgba(15,32,56,.6);border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;padding:16px;
+}
+.info-title{
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:#64748b;margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.info-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:6px 0;font-size:11px;border-bottom:1px solid rgba(255,255,255,.05);
+}
+.info-row:last-child{border:none;}
+.info-val{color:#6366f1;font-weight:700;font-size:10px;}
+
+/* ── PARALLEL WRAPPER ── */
+.parallel{display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+.parallel-label{font-size:9px;color:#475569;text-align:center;font-weight:600;letter-spacing:.06em;margin-bottom:4px;}
+
+/* connector for parallel lines to merge */
+.merge-lines{
+  position:relative;width:40px;flex-shrink:0;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-title">SmartOps AI — n8n Workflow</div>
+      <div class="logo-sub">Automation Design Canvas</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="show('f1',this)">🔵 Flow 1 · Log Analyser</div>
+    <div class="tab" onclick="show('f2',this)">🟠 Flow 2 · Reconciliation</div>
+  </div>
+  <div class="chip">2 Flows · 16 Nodes</div>
+</div>
+
+<!-- ════════════════ FLOW 1 ════════════════ -->
+<div class="canvas active" id="f1">
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:#22c55e"></div>Trigger</div>
+    <div class="leg"><div class="leg-dot" style="background:#6366f1"></div>Core / API</div>
+    <div class="leg"><div class="leg-dot" style="background:#8b5cf6"></div>AI / Logic</div>
+    <div class="leg"><div class="leg-dot" style="background:#f59e0b"></div>Condition</div>
+    <div class="leg"><div class="leg-dot" style="background:#f43f5e"></div>Notification</div>
+    <div class="leg"><div class="leg-dot" style="background:#14b8a6"></div>Storage</div>
+  </div>
+
+  <div class="section">Flow 1 — AI Log Analyser · Webhook to Alert</div>
+
+  <div class="board">
+    <!-- ROW 1: main chain -->
+    <div class="row" style="justify-content:flex-start;margin-top:18px;">
+
+      <!-- N1 Webhook -->
+      <div class="node n-green" style="margin-top:10px;">
+        <div class="trigger-badge">TRIGGER</div>
+        <div class="node-head">
+          <div class="node-ico">🪝</div>
+          <div><div class="node-name">Webhook</div><div class="node-type">Trigger</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Method: <b>POST</b><br>Path: <b>/log-upload</b><br>Auth: <b>Header Key</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Listening</div>
+      </div>
+
+      <div class="wire-h"><div class="arr-r"></div></div>
+
+      <!-- N2 Read File -->
+      <div class="node n-indigo">
+        <div class="node-head">
+          <div class="node-ico">📂</div>
+          <div><div class="node-name">Read Binary</div><div class="node-type">File Node</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Formats: <b>.log .txt .csv</b><br>Encoding: <b>UTF-8</b><br>Output: <b>binary</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>File extracted</div>
+      </div>
+
+      <div class="wire-h"><div class="arr-r"></div></div>
+
+      <!-- N3 HTTP → FastAPI -->
+      <div class="node n-indigo">
+        <div class="node-head">
+          <div class="node-ico">🌐</div>
+          <div><div class="node-name">HTTP Request</div><div class="node-type">FastAPI</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">POST <b>/api/analyse-log</b><br>Body: <b>multipart</b><br>Timeout: <b>30s</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>API called</div>
+      </div>
+
+      <div class="wire-h"><div class="arr-r"></div></div>
+
+      <!-- N4 Set / Parse -->
+      <div class="node n-violet">
+        <div class="node-head">
+          <div class="node-ico">🤖</div>
+          <div><div class="node-name">Set Node</div><div class="node-type">Parse AI Response</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Maps:<br>→ <b>error_count</b><br>→ <b>severity</b><br>→ <b>ai_summary</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Fields mapped</div>
+      </div>
+
+      <div class="wire-h"><div class="arr-r"></div></div>
+
+      <!-- N5 IF Node -->
+      <div class="node n-amber">
+        <div class="node-head">
+          <div class="node-ico">⚖️</div>
+          <div><div class="node-name">IF Node</div><div class="node-type">Condition</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Check:<br><b>error_count &gt; 0</b><br>TRUE → Alert<br>FALSE → Log</div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Branching</div>
+      </div>
+
+      <!-- Branch zone -->
+      <div style="display:flex;flex-direction:column;gap:12px;margin-left:0;flex-shrink:0;">
+
+        <!-- TRUE path -->
+        <div class="branch-item">
+          <div class="wire-h" style="width:24px;"><div class="arr-r"></div></div>
+          <div class="branch-tag tag-true">TRUE</div>
+          <div class="wire-h" style="width:16px;"><div class="arr-r"></div></div>
+          <!-- N6a Gmail -->
+          <div class="node n-rose">
+            <div class="node-head">
+              <div class="node-ico">📧</div>
+              <div><div class="node-name">Gmail Node</div><div class="node-type">Alert Email</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">To: <b>ops@team.com</b><br>Subj: <b>⚠️ Log Errors</b><br>Body: AI summary</div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>Email sent</div>
+          </div>
+          <div class="wire-h" style="width:32px;"><div class="arr-r"></div></div>
+          <!-- N7a PDF -->
+          <div class="node n-orange">
+            <div class="node-head">
+              <div class="node-ico">📄</div>
+              <div><div class="node-name">HTTP Request</div><div class="node-type">PDF Export</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">GET <b>/api/export-pdf</b><br>Returns: <b>PDF binary</b><br>Attach to email</div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>PDF attached</div>
+          </div>
+        </div>
+
+        <!-- FALSE path -->
+        <div class="branch-item">
+          <div class="wire-h" style="width:24px;"><div class="arr-r"></div></div>
+          <div class="branch-tag tag-false">FALSE</div>
+          <div class="wire-h" style="width:16px;"><div class="arr-r"></div></div>
+          <!-- N6b Sheets -->
+          <div class="node n-teal">
+            <div class="node-head">
+              <div class="node-ico">📊</div>
+              <div><div class="node-name">Google Sheets</div><div class="node-type">Clean Log</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">Append row:<br><b>filename</b> | <b>date</b><br>status = <b>Clean ✅</b></div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>Row added</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div><!-- end row -->
+  </div><!-- end board -->
+
+  <!-- Info cards -->
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="info-title">🔵 Node Map</div>
+      <div class="info-row"><span>1. Webhook Trigger</span><span class="info-val">Entry point</span></div>
+      <div class="info-row"><span>2. Read Binary File</span><span class="info-val">File read</span></div>
+      <div class="info-row"><span>3. HTTP → FastAPI</span><span class="info-val">AI call</span></div>
+      <div class="info-row"><span>4. Set Node</span><span class="info-val">Map fields</span></div>
+      <div class="info-row"><span>5. IF Node</span><span class="info-val">Error check</span></div>
+      <div class="info-row"><span>6a. Gmail → PDF</span><span class="info-val">Alert email</span></div>
+      <div class="info-row"><span>6b. Google Sheets</span><span class="info-val">Clean log</span></div>
+    </div>
+    <div class="info-card">
+      <div class="info-title">🤖 AI Response Fields</div>
+      <div class="info-row"><span>summary</span><span class="info-val">Plain English</span></div>
+      <div class="info-row"><span>error_count</span><span class="info-val">Total errors</span></div>
+      <div class="info-row"><span>severity</span><span class="info-val">LOW/MED/HIGH</span></div>
+      <div class="info-row"><span>root_cause</span><span class="info-val">AI diagnosis</span></div>
+      <div class="info-row"><span>suggestions</span><span class="info-val">Fix steps</span></div>
+    </div>
+    <div class="info-card">
+      <div class="info-title">⚙️ Config</div>
+      <div class="info-row"><span>Trigger</span><span class="info-val">Webhook POST</span></div>
+      <div class="info-row"><span>File types</span><span class="info-val">.log .txt .csv</span></div>
+      <div class="info-row"><span>AI model</span><span class="info-val">Groq LLaMA 3</span></div>
+      <div class="info-row"><span>Alert threshold</span><span class="info-val">error_count &gt; 0</span></div>
+      <div class="info-row"><span>Export</span><span class="info-val">PDF via FastAPI</span></div>
+    </div>
+  </div>
+
+</div><!-- end f1 -->
+
+
+<!-- ════════════════ FLOW 2 ════════════════ -->
+<div class="canvas" id="f2">
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:#22c55e"></div>Trigger</div>
+    <div class="leg"><div class="leg-dot" style="background:#6366f1"></div>Data Fetch</div>
+    <div class="leg"><div class="leg-dot" style="background:#8b5cf6"></div>Transform</div>
+    <div class="leg"><div class="leg-dot" style="background:#f59e0b"></div>Condition</div>
+    <div class="leg"><div class="leg-dot" style="background:#f43f5e"></div>Notification</div>
+    <div class="leg"><div class="leg-dot" style="background:#14b8a6"></div>Storage</div>
+  </div>
+
+  <div class="section">Flow 2 — E-Commerce Reconciliation · Nightly Automation</div>
+
+  <div class="board">
+    <div class="row" style="justify-content:flex-start;margin-top:18px;align-items:flex-start;">
+
+      <!-- N1 Schedule -->
+      <div class="node n-green" style="margin-top:10px;">
+        <div class="trigger-badge">TRIGGER</div>
+        <div class="node-head">
+          <div class="node-ico">⏰</div>
+          <div><div class="node-name">Schedule</div><div class="node-type">Cron Trigger</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Every: <b>Daily</b><br>Time: <b>11:00 PM</b><br>Cron: <b>0 23 * * *</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Scheduled</div>
+      </div>
+
+      <div class="wire-h" style="margin-top:10px;"><div class="arr-r"></div></div>
+
+      <!-- Parallel fetch (stacked) -->
+      <div style="display:flex;flex-direction:column;gap:10px;flex-shrink:0;">
+        <div style="font-size:9px;color:#475569;font-weight:700;letter-spacing:.06em;text-align:center;margin-bottom:2px;">PARALLEL FETCH</div>
+
+        <!-- N2 Orders -->
+        <div class="node n-sky" style="width:142px;">
+          <div class="node-head">
+            <div class="node-ico">🛒</div>
+            <div><div class="node-name">HTTP Request</div><div class="node-type">Fetch Orders</div></div>
+          </div>
+          <div class="node-body">
+            <div class="detail">GET <b>/orders/today</b><br>Returns: <b>JSON/CSV</b></div>
+          </div>
+          <div class="node-foot"><div class="dot"></div>Orders fetched</div>
+        </div>
+
+        <!-- N3 Payments -->
+        <div class="node n-sky" style="width:142px;">
+          <div class="node-head">
+            <div class="node-ico">💳</div>
+            <div><div class="node-name">HTTP Request</div><div class="node-type">Fetch Payments</div></div>
+          </div>
+          <div class="node-body">
+            <div class="detail">GET <b>/payments/today</b><br>Returns: <b>JSON/CSV</b></div>
+          </div>
+          <div class="node-foot"><div class="dot"></div>Payments fetched</div>
+        </div>
+      </div>
+
+      <div class="wire-h" style="margin-top:10px;"><div class="arr-r"></div></div>
+
+      <!-- N4 Merge -->
+      <div class="node n-violet" style="margin-top:10px;">
+        <div class="node-head">
+          <div class="node-ico">🔀</div>
+          <div><div class="node-name">Merge Node</div><div class="node-type">Combine</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Mode: <b>Combine</b><br>Join on: <b>order_id</b><br>Output: <b>1 payload</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Merged</div>
+      </div>
+
+      <div class="wire-h" style="margin-top:10px;"><div class="arr-r"></div></div>
+
+      <!-- N5 HTTP Reconcile -->
+      <div class="node n-indigo" style="margin-top:10px;">
+        <div class="node-head">
+          <div class="node-ico">🌐</div>
+          <div><div class="node-name">HTTP Request</div><div class="node-type">FastAPI</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">POST <b>/api/reconcile</b><br>Sends orders +<br>payments JSON</div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Recon triggered</div>
+      </div>
+
+      <div class="wire-h" style="margin-top:10px;"><div class="arr-r"></div></div>
+
+      <!-- N6 Set -->
+      <div class="node n-violet" style="margin-top:10px;">
+        <div class="node-head">
+          <div class="node-ico">🗂️</div>
+          <div><div class="node-name">Set Node</div><div class="node-type">Extract KPIs</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">→ <b>matched</b><br>→ <b>mismatched</b><br>→ <b>gap ₹</b></div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>KPIs extracted</div>
+      </div>
+
+      <div class="wire-h" style="margin-top:10px;"><div class="arr-r"></div></div>
+
+      <!-- N7 IF -->
+      <div class="node n-amber" style="margin-top:10px;">
+        <div class="node-head">
+          <div class="node-ico">⚖️</div>
+          <div><div class="node-name">IF Node</div><div class="node-type">Condition</div></div>
+        </div>
+        <div class="node-body">
+          <div class="detail">Check:<br><b>mismatched &gt; 0</b><br>TRUE → Alert<br>FALSE → Log</div>
+        </div>
+        <div class="node-foot"><div class="dot"></div>Branching</div>
+      </div>
+
+      <!-- Branches -->
+      <div style="display:flex;flex-direction:column;gap:12px;flex-shrink:0;">
+
+        <!-- TRUE path -->
+        <div class="branch-item" style="align-items:center;">
+          <div class="wire-h" style="width:20px;"><div class="arr-r"></div></div>
+          <div class="branch-tag tag-true">TRUE</div>
+          <div class="wire-h" style="width:12px;"><div class="arr-r"></div></div>
+          <!-- Gmail -->
+          <div class="node n-rose" style="width:138px;">
+            <div class="node-head">
+              <div class="node-ico">📧</div>
+              <div><div class="node-name">Gmail Node</div><div class="node-type">Finance Alert</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">To: <b>finance@co.com</b><br>Attach: <b>PDF Report</b></div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>Alert sent</div>
+          </div>
+          <div class="wire-h" style="width:24px;"><div class="arr-r"></div></div>
+          <!-- Sheets mismatch -->
+          <div class="node n-teal" style="width:138px;">
+            <div class="node-head">
+              <div class="node-ico">📊</div>
+              <div><div class="node-name">Google Sheets</div><div class="node-type">Mismatch Tracker</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">Append: <b>order_id</b><br>+ gap <b>₹ amount</b></div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>Rows added</div>
+          </div>
+        </div>
+
+        <!-- FALSE path -->
+        <div class="branch-item" style="margin-top:4px;">
+          <div class="wire-h" style="width:20px;"><div class="arr-r"></div></div>
+          <div class="branch-tag tag-false">FALSE</div>
+          <div class="wire-h" style="width:12px;"><div class="arr-r"></div></div>
+          <!-- Clean sheet -->
+          <div class="node n-teal" style="width:138px;">
+            <div class="node-head">
+              <div class="node-ico">✅</div>
+              <div><div class="node-name">Google Sheets</div><div class="node-type">Clean Log</div></div>
+            </div>
+            <div class="node-body">
+              <div class="detail">Append: <b>date</b><br>status = <b>100% OK</b></div>
+            </div>
+            <div class="node-foot"><div class="dot"></div>Logged</div>
+          </div>
+        </div>
+
+      </div><!-- end branches -->
+
+    </div><!-- end row -->
+  </div><!-- end board -->
+
+  <!-- Info cards -->
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="info-title">🟠 Node Map</div>
+      <div class="info-row"><span>1. Schedule Trigger</span><span class="info-val">11 PM daily</span></div>
+      <div class="info-row"><span>2. HTTP Fetch Orders</span><span class="info-val">Today's data</span></div>
+      <div class="info-row"><span>3. HTTP Fetch Payments</span><span class="info-val">Gateway data</span></div>
+      <div class="info-row"><span>4. Merge Node</span><span class="info-val">Join on order_id</span></div>
+      <div class="info-row"><span>5. HTTP → /reconcile</span><span class="info-val">Match logic</span></div>
+      <div class="info-row"><span>6. Set Node</span><span class="info-val">Extract KPIs</span></div>
+      <div class="info-row"><span>7. IF → Gmail + Sheets</span><span class="info-val">Alert & track</span></div>
+    </div>
+    <div class="info-card">
+      <div class="info-title">📊 Recon Output Fields</div>
+      <div class="info-row"><span>matched_count</span><span class="info-val">Correct pairs</span></div>
+      <div class="info-row"><span>mismatched_count</span><span class="info-val">Amount differs</span></div>
+      <div class="info-row"><span>unmatched_orders</span><span class="info-val">No payment</span></div>
+      <div class="info-row"><span>total_gap_inr</span><span class="info-val">₹ discrepancy</span></div>
+      <div class="info-row"><span>match_rate_%</span><span class="info-val">Accuracy %</span></div>
+    </div>
+    <div class="info-card">
+      <div class="info-title">⏰ Schedule Config</div>
+      <div class="info-row"><span>Frequency</span><span class="info-val">Every night</span></div>
+      <div class="info-row"><span>Time</span><span class="info-val">11:00 PM IST</span></div>
+      <div class="info-row"><span>Cron</span><span class="info-val">0 23 * * *</span></div>
+      <div class="info-row"><span>Timezone</span><span class="info-val">Asia/Kolkata</span></div>
+      <div class="info-row"><span>Retry on fail</span><span class="info-val">3 attempts</span></div>
+    </div>
+  </div>
+
+</div><!-- end f2 -->
+
+<script>
+function show(id, el){
+  document.querySelectorAll('.canvas').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+document.querySelectorAll('.node').forEach(n=>{
+  n.addEventListener('mouseenter',()=>n.style.zIndex=10);
+  n.addEventListener('mouseleave',()=>n.style.zIndex='');
+});
+</script>
+</body>
+</html>
